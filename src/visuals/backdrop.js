@@ -1,7 +1,7 @@
-// WebGL GLSL 3D Raymarching Purple Sculptural Backdrop (OffPossible-inspired)
+// WebGL GLSL 3D Raymarching Purple Sculptural Backdrop
 export function initBackdrop(canvas, getAudioEnergy) {
   const gl = canvas.getContext('webgl');
-  let mode = 0; // 0: Violet, 1: Ultraviolet, 2: Dusk
+  let mode = 0;
   let mouse = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5 };
   let viewOffset = 0;
   let targetViewOffset = 0;

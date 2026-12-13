@@ -17,40 +17,151 @@
           <button data-view="today" class="active">Today</button>
           <button data-view="battle">Battle</button>
           <button data-view="archive">Archive</button>
+          <button data-view="admin" id="navAdmin" class="hidden">Admin</button>
         </nav>
-        <div class="clock" id="cetClock">--:-- CET</div>
+        <div class="top-right">
+          <div class="clock" id="cetClock">--:-- CET</div>
+          <button class="btn sm" id="btnAuth">Sign in</button>
+        </div>
       </header>
 
       <main class="stage">
+        <!-- TODAY VIEW -->
         <section id="view-today" class="view active">
-          <h1 class="hero-title" id="sampleTitle">Velvet Rhodes 1974</h1>
+          <div class="hero-sub" id="sampleArtist">Daily Sample</div>
+          <h1 class="hero-title" id="sampleTitle">Loading...</h1>
           <div class="meta-row">
-            <span id="sampleDay">Day 42</span>
-            <span id="sampleBpm">92 BPM</span>
-            <span id="sampleKey">F# minor</span>
+            <span id="sampleDay">Day --</span>
+            <span id="sampleBpm">-- BPM</span>
+            <span id="sampleKey">--</span>
+            <span id="sampleWindow">Closes in --</span>
           </div>
           <div class="actions">
-            <button class="btn primary" id="btnPlay">Listen</button>
+            <button class="btn primary" id="btnPlayToday">Listen</button>
             <button class="btn" id="btnDownload">Download .wav</button>
-            <span class="clock" id="speedrunTimer"></span>
+            <button class="btn" id="btnOpenSubmit">Submit Flip</button>
+            <span class="pill" id="speedrunBadge" style="display:none;"></span>
           </div>
         </section>
 
+        <!-- BATTLE VIEW -->
         <section id="view-battle" class="view">
-          <div class="battle-split">
+          <div class="battle-header">
+            <div>
+              <div class="hero-sub" id="battleSubtitle">Blind A/B Listening Room</div>
+              <h2 id="battleTitle">No active battle yet</h2>
+            </div>
+            <div class="actions">
+              <span class="pill" id="voteProgress">0 / 3 votes</span>
+              <button class="btn sm" id="btnToggleStandings">Standings</button>
+            </div>
+          </div>
+
+          <div id="battleDecks" class="battle-split">
             <div class="deck">
-              <h2>Deck A</h2>
-              <button class="btn" id="voteA">Vote A</button>
+              <h3>Deck A</h3>
+              <div class="deck-actions">
+                <button class="btn primary" id="playA">Listen A</button>
+                <button class="btn" id="voteA">Vote A</button>
+              </div>
             </div>
             <div class="deck">
-              <h2>Deck B</h2>
-              <button class="btn" id="voteB">Vote B</button>
+              <h3>Deck B</h3>
+              <div class="deck-actions">
+                <button class="btn primary" id="playB">Listen B</button>
+                <button class="btn" id="voteB">Vote B</button>
+              </div>
             </div>
+          </div>
+
+          <div id="battleEmpty" class="empty-state" style="display:none;"></div>
+
+          <div id="standingsWrap" style="display:none; margin-top:20px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Producer</th>
+                  <th>Elo</th>
+                  <th>Matches</th>
+                  <th>Badge</th>
+                  <th>Play</th>
+                </tr>
+              </thead>
+              <tbody id="standingsBody"></tbody>
+            </table>
           </div>
         </section>
 
+        <!-- ARCHIVE VIEW -->
         <section id="view-archive" class="view">
-          <ul class="archive-list" id="archiveList"></ul>
+          <h2 class="hero-title" style="font-size: 56px; margin-bottom: 24px;">Archive</h2>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Day</th>
+                <th>Sample</th>
+                <th>BPM</th>
+                <th>Key</th>
+              </tr>
+            </thead>
+            <tbody id="archiveBody"></tbody>
+          </table>
+        </section>
+
+        <!-- ADMIN VIEW -->
+        <section id="view-admin" class="view">
+          <div class="admin-grid">
+            <div class="panel-box">
+              <h3>Queue Sample</h3>
+              <form id="adminForm">
+                <div class="field">
+                  <label>Sample Title *</label>
+                  <input type="text" id="admTitle" required placeholder="e.g. Velvet Rhodes 1974" />
+                </div>
+                <div class="field">
+                  <label>Original Artist / Source</label>
+                  <input type="text" id="admArtist" placeholder="e.g. Bob James (1974)" />
+                </div>
+                <div class="field-row">
+                  <div class="field">
+                    <label>BPM</label>
+                    <input type="number" id="admBpm" placeholder="92" />
+                  </div>
+                  <div class="field">
+                    <label>Key</label>
+                    <input type="text" id="admKey" placeholder="F# minor" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label>Publish Date & Time (Local) *</label>
+                  <input type="datetime-local" id="admPublish" required />
+                </div>
+                <div class="field">
+                  <label>Audio File (.wav / .mp3) *</label>
+                  <input type="file" id="admFile" accept="audio/*" required />
+                </div>
+                <button type="submit" class="btn primary" id="admSubmitBtn" style="width:100%;">
+                  Upload & Schedule
+                </button>
+              </form>
+            </div>
+
+            <div class="panel-box">
+              <h3>Scheduled Queue</h3>
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Day</th>
+                    <th>Title</th>
+                    <th>BPM / Key</th>
+                    <th>Publish</th>
+                  </tr>
+                </thead>
+                <tbody id="adminQueueBody"></tbody>
+              </table>
+            </div>
+          </div>
         </section>
       </main>
 
@@ -63,6 +174,58 @@
         <div class="clock">flip-lab.studio</div>
       </footer>
     </div>
+
+    <!-- AUTH / PROFILE MODAL -->
+    <div class="modal-backdrop" id="authModal">
+      <div class="modal">
+        <div class="modal-head">
+          <h3 id="authModalTitle">Sign in</h3>
+          <button class="close-btn" data-close="authModal">&times;</button>
+        </div>
+        <div id="authLoggedOut" class="oauth-stack">
+          <button class="btn primary" id="btnDiscord">Continue with Discord</button>
+          <button class="btn" id="btnGoogle">Continue with Google</button>
+        </div>
+        <div id="authLoggedIn" style="display:none;">
+          <form id="profileForm">
+            <div class="field">
+              <label>Producer Handle</label>
+              <input type="text" id="profHandle" required />
+            </div>
+            <div class="field">
+              <label>Country Code (e.g. PL, DE, UK, NL, EU)</label>
+              <input type="text" id="profCountry" maxlength="2" required />
+            </div>
+            <div class="actions" style="justify-content:space-between; margin-top:20px;">
+              <button type="submit" class="btn primary">Save</button>
+              <button type="button" class="btn" id="btnSignOut">Sign out</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUBMIT FLIP MODAL -->
+    <div class="modal-backdrop" id="submitModal">
+      <div class="modal">
+        <div class="modal-head">
+          <h3>Submit Flip</h3>
+          <button class="close-btn" data-close="submitModal">&times;</button>
+        </div>
+        <form id="submitFlipForm">
+          <div class="field">
+            <label>Beat File (.mp3 or .m4a, 15–95 seconds, max 10 MB)</label>
+            <input type="file" id="flipFile" accept="audio/mpeg,audio/mp4,audio/wav,.mp3,.m4a,.wav" required />
+          </div>
+          <div class="clock" id="flipValidationInfo" style="margin-bottom:18px;"></div>
+          <button type="submit" class="btn primary" id="btnConfirmSubmit" style="width:100%;">
+            Upload Flip
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
