@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>flip lab — daily sample flip</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+  </head>
+  <body>
+    <canvas id="glCanvas"></canvas>
+    <div class="hud">
+      <header class="topbar">
+        <div class="brand">flip lab</div>
+        <nav class="nav">
+          <button data-view="today" class="active">Today</button>
+          <button data-view="battle">Battle</button>
+          <button data-view="archive">Archive</button>
+        </nav>
+        <div class="clock" id="cetClock">--:-- CET</div>
+      </header>
+
+      <main class="stage">
+        <section id="view-today" class="view active">
+          <h1 class="hero-title" id="sampleTitle">Velvet Rhodes 1974</h1>
+          <div class="meta-row">
+            <span id="sampleDay">Day 42</span>
+            <span id="sampleBpm">92 BPM</span>
+            <span id="sampleKey">F# minor</span>
+          </div>
+          <div class="actions">
+            <button class="btn primary" id="btnPlay">Listen</button>
+            <button class="btn" id="btnDownload">Download .wav</button>
+            <span class="clock" id="speedrunTimer"></span>
+          </div>
+        </section>
+
+        <section id="view-battle" class="view">
+          <div class="battle-split">
+            <div class="deck">
+              <h2>Deck A</h2>
+              <button class="btn" id="voteA">Vote A</button>
+            </div>
+            <div class="deck">
+              <h2>Deck B</h2>
+              <button class="btn" id="voteB">Vote B</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-archive" class="view">
+          <ul class="archive-list" id="archiveList"></ul>
+        </section>
+      </main>
+
+      <footer class="bottombar">
+        <div class="modes">
+          <button data-mode="0" class="active">Violet</button>
+          <button data-mode="1">Ultraviolet</button>
+          <button data-mode="2">Dusk</button>
+        </div>
+        <div class="clock">flip-lab.studio</div>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
