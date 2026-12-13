@@ -1,7 +1,6 @@
-// WebGL GLSL 3D Raymarching Purple Sculptural Backdrop
+// Unified Single-Theme WebGL GLSL 3D Sculptural Violet Backdrop (OffPossible-inspired)
 export function initBackdrop(canvas, getAudioEnergy) {
   const gl = canvas.getContext('webgl');
-  let mode = 0;
   let mouse = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5 };
   let viewOffset = 0;
   let targetViewOffset = 0;
@@ -20,7 +19,7 @@ export function initBackdrop(canvas, getAudioEnergy) {
   window.addEventListener('resize', resize);
   resize();
 
-  if (!gl) return { setMode: () => {}, setView: () => {} };
+  if (!gl) return { setView: () => {} };
 
   const vs = `
     attribute vec2 p;
@@ -34,7 +33,6 @@ export function initBackdrop(canvas, getAudioEnergy) {
     uniform vec2 u_mouse;
     uniform float u_audio;
     uniform float u_view;
-    uniform float u_mode;
 
     mat2 rot(float a) {
       float s = sin(a), c = cos(a);
@@ -53,17 +51,17 @@ export function initBackdrop(canvas, getAudioEnergy) {
 
     float map(vec3 p) {
       vec3 q = p;
-      q.x -= u_view * 0.65;
-      q.xy *= rot(u_time * 0.14 + u_mouse.x * 0.6);
-      q.yz *= rot(u_time * 0.11 + u_mouse.y * 0.5);
+      q.x -= u_view * 0.7;
+      q.xy *= rot(u_time * 0.13 + (u_mouse.x - 0.5) * 0.7);
+      q.yz *= rot(u_time * 0.10 + (u_mouse.y - 0.5) * 0.6);
 
-      float d1 = sdTorus(q, vec2(1.15 + u_audio * 0.18, 0.34));
-      vec3 s1 = q - vec3(sin(u_time * 0.5) * 1.1, cos(u_time * 0.4) * 0.6, 0.3);
-      float d2 = length(s1) - (0.58 + u_audio * 0.15);
-      vec3 s2 = q + vec3(cos(u_time * 0.35) * 1.2, sin(u_time * 0.45) * 0.7, -0.4);
-      float d3 = length(s2) - 0.48;
+      float d1 = sdTorus(q, vec2(1.18 + u_audio * 0.22, 0.32));
+      vec3 s1 = q - vec3(sin(u_time * 0.48) * 1.12, cos(u_time * 0.38) * 0.62, 0.28);
+      float d2 = length(s1) - (0.56 + u_audio * 0.16);
+      vec3 s2 = q + vec3(cos(u_time * 0.34) * 1.18, sin(u_time * 0.42) * 0.68, -0.38);
+      float d3 = length(s2) - 0.46;
 
-      return smin(smin(d1, d2, 0.75), d3, 0.75);
+      return smin(smin(d1, d2, 0.78), d3, 0.78);
     }
 
     vec3 calcNormal(vec3 p) {
@@ -75,9 +73,13 @@ export function initBackdrop(canvas, getAudioEnergy) {
       ));
     }
 
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+    }
+
     void main() {
       vec2 uv = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
-      vec3 ro = vec3(0.0, 0.0, 3.6);
+      vec3 ro = vec3(0.0, 0.0, 3.65);
       vec3 rd = normalize(vec3(uv, -1.35));
 
       float t = 0.0;
@@ -90,32 +92,26 @@ export function initBackdrop(canvas, getAudioEnergy) {
         t += d;
       }
 
-      vec3 bg = mix(vec3(0.035, 0.025, 0.055), vec3(0.07, 0.04, 0.12), uv.y + 0.5);
-      if (u_mode > 0.5 && u_mode < 1.5) bg = vec3(0.02, 0.01, 0.04);
-      if (u_mode >= 1.5) bg = vec3(0.04, 0.035, 0.05);
-
+      vec3 bg = mix(vec3(0.032, 0.022, 0.052), vec3(0.068, 0.036, 0.118), uv.y + 0.5);
       vec3 col = bg;
+
       if (hit) {
         vec3 p = ro + rd * t;
         vec3 n = calcNormal(p);
-        vec3 l = normalize(vec3(1.5, 2.0, 2.5));
-        float diff = max(dot(n, l), 0.0);
-        float fres = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
+        vec3 l1 = normalize(vec3(1.6, 2.2, 2.4));
+        vec3 l2 = normalize(vec3(-2.0, -1.2, 1.0));
+        float diff = max(dot(n, l1), 0.0);
+        float back = max(dot(n, l2), 0.0) * 0.35;
+        float fres = pow(1.0 - max(dot(n, -rd), 0.0), 3.1);
 
-        vec3 baseCol = vec3(0.24, 0.10, 0.44);
-        vec3 rimCol = vec3(0.76, 0.55, 0.98);
-        if (u_mode > 0.5 && u_mode < 1.5) {
-          baseCol = vec3(0.18, 0.05, 0.48);
-          rimCol = vec3(0.88, 0.45, 1.0);
-        } else if (u_mode >= 1.5) {
-          baseCol = vec3(0.16, 0.12, 0.22);
-          rimCol = vec3(0.60, 0.52, 0.72);
-        }
-
-        col = baseCol * (0.35 + diff * 0.85) + rimCol * fres * (1.1 + u_audio * 0.9);
+        vec3 baseCol = vec3(0.22, 0.09, 0.42);
+        vec3 rimCol = vec3(0.78, 0.56, 0.99);
+        col = baseCol * (0.32 + diff * 0.85 + back) + rimCol * fres * (1.15 + u_audio * 0.95);
       }
 
-      gl_FragColor = vec4(col, 1.0);
+      // Subtle analog studio grain
+      float grain = (hash(gl_FragCoord.xy + fract(u_time)) - 0.5) * 0.025;
+      gl_FragColor = vec4(col + grain, 1.0);
     }
   `;
 
@@ -144,20 +140,18 @@ export function initBackdrop(canvas, getAudioEnergy) {
   const uMouse = gl.getUniformLocation(prog, 'u_mouse');
   const uAudio = gl.getUniformLocation(prog, 'u_audio');
   const uView = gl.getUniformLocation(prog, 'u_view');
-  const uMode = gl.getUniformLocation(prog, 'u_mode');
 
   const start = performance.now();
   function frame(now) {
     mouse.x += (mouse.tx - mouse.x) * 0.06;
     mouse.y += (mouse.ty - mouse.y) * 0.06;
-    viewOffset += (targetViewOffset - viewOffset) * 0.07;
+    viewOffset += (targetViewOffset - viewOffset) * 0.065;
 
     gl.uniform2f(uRes, canvas.width, canvas.height);
     gl.uniform1f(uTime, (now - start) * 0.001);
     gl.uniform2f(uMouse, mouse.x, mouse.y);
     gl.uniform1f(uAudio, getAudioEnergy());
     gl.uniform1f(uView, viewOffset);
-    gl.uniform1f(uMode, mode);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     requestAnimationFrame(frame);
@@ -165,7 +159,6 @@ export function initBackdrop(canvas, getAudioEnergy) {
   requestAnimationFrame(frame);
 
   return {
-    setMode: (m) => { mode = m; },
     setView: (v) => { targetViewOffset = v; },
   };
 }

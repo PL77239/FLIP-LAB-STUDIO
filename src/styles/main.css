@@ -1,13 +1,13 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg: #09070e;
-  --ink: #f3effa;
-  --muted: #a69bb8;
+  --bg: #08060d;
+  --ink: #f4f0fb;
+  --muted: #a89cbb;
   --accent: #a855f7;
-  --accent-soft: rgba(168, 85, 247, 0.22);
-  --line: rgba(243, 239, 250, 0.14);
-  --panel: rgba(12, 9, 20, 0.72);
+  --accent-soft: rgba(168, 85, 247, 0.2);
+  --line: rgba(244, 240, 251, 0.14);
+  --panel: rgba(12, 9, 20, 0.66);
   --speed: #e9d5ff;
 }
 
@@ -37,7 +37,7 @@ html, body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 26px 40px;
+  padding: 26px 42px;
 }
 
 .topbar {
@@ -48,15 +48,23 @@ html, body {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
   font-family: 'Space Grotesk', sans-serif;
   font-weight: 600;
   letter-spacing: -0.03em;
   font-size: 18px;
 }
 
+.brand-mark {
+  width: 24px;
+  height: 24px;
+}
+
 .nav {
   display: flex;
-  gap: 28px;
+  gap: 30px;
 }
 
 .nav button {
@@ -67,10 +75,21 @@ html, body {
   font-size: 14px;
   cursor: pointer;
   transition: color 0.2s;
+  position: relative;
 }
 
 .nav button.active, .nav button:hover {
   color: var(--ink);
+}
+
+.nav button.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -6px;
+  height: 1px;
+  background: var(--accent);
 }
 
 .nav button.hidden { display: none; }
@@ -100,10 +119,18 @@ html, body {
 .view {
   display: none;
   width: 100%;
-  max-width: 1080px;
+  max-width: 1120px;
 }
 
 .view.active { display: block; }
+
+/* TODAY ASYMMETRIC LAYOUT + ACOUSTIC LENS */
+.today-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 48px;
+  align-items: center;
+}
 
 .hero-sub {
   font-family: 'Space Grotesk', sans-serif;
@@ -117,7 +144,7 @@ html, body {
 .hero-title {
   font-family: 'Instrument Serif', serif;
   font-style: italic;
-  font-size: clamp(48px, 7.5vw, 102px);
+  font-size: clamp(48px, 7vw, 98px);
   font-weight: 400;
   line-height: 0.96;
   margin-bottom: 20px;
@@ -126,7 +153,7 @@ html, body {
 .meta-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 28px;
+  gap: 26px;
   font-family: 'Space Grotesk', sans-serif;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
@@ -141,11 +168,69 @@ html, body {
   align-items: center;
 }
 
+.lens-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  user-select: none;
+}
+
+.acoustic-lens {
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  border: 1px solid rgba(244, 240, 251, 0.22);
+  background: radial-gradient(circle at 35% 30%, rgba(168, 85, 247, 0.16), rgba(10, 7, 18, 0.42));
+  backdrop-filter: blur(14px);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  transition: border-color 0.25s, transform 0.2s;
+}
+
+.acoustic-lens:hover, .acoustic-lens.playing {
+  border-color: var(--accent);
+}
+
+.acoustic-lens canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.lens-center {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  pointer-events: none;
+}
+
+.lens-pitch {
+  font-family: 'Space Grotesk', sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-size: 26px;
+  font-weight: 500;
+}
+
+.lens-hint {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-top: 4px;
+}
+
 .btn {
   padding: 12px 24px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: rgba(15, 11, 24, 0.58);
+  background: rgba(15, 11, 24, 0.55);
   backdrop-filter: blur(12px);
   color: var(--ink);
   font-family: 'Space Grotesk', sans-serif;
@@ -166,7 +251,7 @@ html, body {
 
 .btn.primary {
   background: var(--ink);
-  color: #09070e;
+  color: #08060d;
   border-color: var(--ink);
 }
 
@@ -193,7 +278,7 @@ html, body {
   color: var(--speed);
 }
 
-/* BATTLE */
+/* BATTLE SPLIT SCREEN */
 .battle-header {
   display: flex;
   justify-content: space-between;
@@ -220,22 +305,51 @@ html, body {
   padding: 32px;
   border-top: 1px solid var(--line);
   background: var(--panel);
-  backdrop-filter: blur(14px);
+  backdrop-filter: blur(16px);
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
+  transition: border-color 0.25s, background 0.25s;
+}
+
+.deck.active {
+  border-top-color: var(--accent);
+  background: rgba(24, 15, 40, 0.78);
+}
+
+.deck-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
 }
 
 .deck h3 {
   font-family: 'Instrument Serif', serif;
   font-style: italic;
-  font-size: 38px;
+  font-size: 40px;
   font-weight: 400;
+}
+
+.progress-track {
+  width: 100%;
+  height: 6px;
+  background: rgba(244, 240, 251, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.08s linear;
 }
 
 .deck-actions {
   display: flex;
   gap: 12px;
+  margin-top: 4px;
 }
 
 .empty-state {
@@ -244,7 +358,7 @@ html, body {
   font-size: 15px;
 }
 
-/* TABLES (Archive, Leaderboard, Admin Queue) */
+/* TABLES */
 .data-table {
   width: 100%;
   border-collapse: collapse;
@@ -270,7 +384,7 @@ html, body {
 /* ADMIN */
 .admin-grid {
   display: grid;
-  grid-template-columns: 380px 1fr;
+  grid-template-columns: 390px 1fr;
   gap: 36px;
   align-items: start;
 }
@@ -290,9 +404,7 @@ html, body {
   margin-bottom: 18px;
 }
 
-.field {
-  margin-bottom: 14px;
-}
+.field { margin-bottom: 14px; }
 
 .field label {
   display: block;
@@ -302,7 +414,7 @@ html, body {
   font-family: 'Space Grotesk', sans-serif;
 }
 
-.field input, .field select {
+.field input {
   width: 100%;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--line);
@@ -313,9 +425,7 @@ html, body {
   outline: none;
 }
 
-.field input:focus {
-  border-color: var(--accent);
-}
+.field input:focus { border-color: var(--accent); }
 
 .field-row {
   display: grid;
@@ -323,7 +433,7 @@ html, body {
   gap: 12px;
 }
 
-/* DRAWER / MODAL */
+/* MODALS */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -401,26 +511,14 @@ html, body {
   align-items: center;
 }
 
-.modes {
-  display: flex;
-  gap: 18px;
-}
-
-.modes button {
-  background: none;
-  border: none;
+.shortcut-hint {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 12px;
   color: var(--muted);
-  font-size: 13px;
-  cursor: pointer;
 }
 
-.modes button.active {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 6px;
-}
-
-@media (max-width: 820px) {
+@media (max-width: 860px) {
   .hud { padding: 18px 20px; }
-  .battle-split, .admin-grid { grid-template-columns: 1fr; }
+  .today-grid, .battle-split, .admin-grid { grid-template-columns: 1fr; }
+  .acoustic-lens { width: 190px; height: 190px; }
 }

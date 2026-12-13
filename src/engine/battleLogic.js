@@ -4,7 +4,7 @@ const DEMO_TODAY = {
   id: 'demo-today',
   day_number: 1,
   title: 'Velvet Rhodes 1974 (Demo)',
-  original_artist: 'Add your first sample in /admin',
+  original_artist: 'Upload your first sample in Admin',
   bpm: 92,
   musical_key: 'F# minor',
   audio_url: null,
@@ -159,7 +159,6 @@ export async function fetchLeaderboard(sampleId) {
   return data || [];
 }
 
-// ADMIN FUNCTIONS
 export async function adminFetchQueue() {
   const { data, error } = await supabase
     .from('samples')

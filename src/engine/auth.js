@@ -3,7 +3,7 @@ import { supabase, isSupabaseConfigured } from '../lib/supabase';
 export async function signInWithProvider(provider) {
   if (!isSupabaseConfigured) throw new Error('Supabase not configured');
   const { error } = await supabase.auth.signInWithOAuth({
-    provider, // 'discord' | 'google'
+    provider,
     options: {
       redirectTo: window.location.origin,
     },

@@ -1,6 +1,7 @@
 import './styles/main.css';
 import { initBackdrop } from './visuals/backdrop';
 import { AudioEngine } from './engine/audioEngine';
+import { analyzeAudioFile } from './engine/bpmDetector';
 import {
   getCurrentProfile,
   onAuthChange,
@@ -23,6 +24,7 @@ const audio = new AudioEngine();
 const backdrop = initBackdrop(document.getElementById('glCanvas'), () => audio.getEnergy());
 
 let state = {
+  activeView: 'today',
   user: null,
   profile: null,
   todaySample: null,
@@ -35,7 +37,14 @@ let state = {
   showingStandings: false,
 };
 
-// Toast helper
+function fmtTime(sec) {
+  if (!sec || !isFinite(sec)) return '0:00';
+  const m = Math.floor(sec / 60);
+  const s = String(Math.floor(sec % 60)).padStart(2, '0');
+  return `${m}:${s}`;
+}
+
+// Toast
 const toastEl = document.getElementById('toast');
 let toastTimer = null;
 function showToast(msg) {
@@ -44,6 +53,90 @@ function showToast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 3200);
 }
+
+// Morphing SVG logo + Acoustic Lens visualizer loop
+const logoPaths = {
+  today: 'M16 3 L29 16 L16 29 L3 16 Z',
+  battle: 'M5 6 L27 6 L27 26 L5 26 Z',
+  archive: 'M16 3 L28 10 L28 22 L16 29 L4 22 L4 10 Z',
+  admin: 'M16 2 L20 12 L30 16 L20 20 L16 30 L12 20 L2 16 L12 12 Z',
+};
+
+const lensCanvas = document.getElementById('lensCanvas');
+const lensCtx = lensCanvas.getContext('2d');
+
+function renderAudioVisuals() {
+  // Acoustic lens ring
+  lensCtx.clearRect(0, 0, 240, 240);
+  const bins = audio.getBins();
+  const cx = 120, cy = 120;
+  const baseR = 82;
+
+  lensCtx.beginPath();
+  const points = 48;
+  for (let i = 0; i <= points; i++) {
+    const a = (i / points) * Math.PI * 2;
+    const val = bins && audio.currentKey === 'today' ? bins[i % 24] / 255 : 0;
+    const r = baseR + val * 26;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (i === 0) lensCtx.moveTo(x, y);
+    else lensCtx.lineTo(x, y);
+  }
+  lensCtx.closePath();
+  lensCtx.strokeStyle = audio.currentKey === 'today' ? 'rgba(233, 213, 255, 0.85)' : 'rgba(168, 85, 247, 0.35)';
+  lensCtx.lineWidth = 1.5;
+  lensCtx.stroke();
+
+  // Progress updates
+  if (audio.isPlaying) {
+    const p = audio.getProgress();
+    if (audio.currentKey === 'today') {
+      document.getElementById('todayTime').textContent = `${fmtTime(p.current)} / ${fmtTime(p.duration)}`;
+    } else if (audio.currentKey === 'deckA') {
+      document.getElementById('progFillA').style.width = `${p.ratio * 100}%`;
+      document.getElementById('timeA').textContent = `${fmtTime(p.current)} / ${fmtTime(p.duration)}`;
+    } else if (audio.currentKey === 'deckB') {
+      document.getElementById('progFillB').style.width = `${p.ratio * 100}%`;
+      document.getElementById('timeB').textContent = `${fmtTime(p.current)} / ${fmtTime(p.duration)}`;
+    }
+  }
+  requestAnimationFrame(renderAudioVisuals);
+}
+requestAnimationFrame(renderAudioVisuals);
+
+// Acoustic Lens Varispeed Drag + Scroll
+const lensEl = document.getElementById('acousticLens');
+const lensPitchEl = document.getElementById('lensPitch');
+let draggingLens = false;
+let dragStartY = 0;
+let dragStartRate = 1.0;
+
+function updatePitchUI(rate) {
+  audio.setPitchRate(rate);
+  const pct = Math.round((audio.pitchRate - 1) * 100);
+  lensPitchEl.textContent = pct > 0 ? `+${pct}%` : `${pct}%`;
+}
+
+lensEl.addEventListener('pointerdown', (e) => {
+  draggingLens = true;
+  dragStartY = e.clientY;
+  dragStartRate = audio.pitchRate;
+  lensEl.setPointerCapture(e.pointerId);
+});
+
+lensEl.addEventListener('pointermove', (e) => {
+  if (!draggingLens) return;
+  const dy = dragStartY - e.clientY;
+  updatePitchUI(dragStartRate + dy * 0.0012);
+});
+
+lensEl.addEventListener('pointerup', () => { draggingLens = false; });
+lensEl.addEventListener('dblclick', () => updatePitchUI(1.0));
+lensEl.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  updatePitchUI(audio.pitchRate - Math.sign(e.deltaY) * 0.01);
+}, { passive: false });
 
 // CET Clock & Speedrun Timer
 function updateClocks() {
@@ -79,11 +172,18 @@ function updateClocks() {
 setInterval(updateClocks, 1000);
 updateClocks();
 
-// Audio button state sync
+// Audio state sync
 audio.onStateChange = (key, playing) => {
   document.getElementById('btnPlayToday').textContent = playing && key === 'today' ? 'Pause' : 'Listen';
+  lensEl.classList.toggle('playing', playing && key === 'today');
   document.getElementById('playA').textContent = playing && key === 'deckA' ? 'Pause A' : 'Listen A';
   document.getElementById('playB').textContent = playing && key === 'deckB' ? 'Pause B' : 'Listen B';
+  document.getElementById('deckCardA').classList.toggle('active', playing && key === 'deckA');
+  document.getElementById('deckCardB').classList.toggle('active', playing && key === 'deckB');
+  if (!playing) {
+    document.getElementById('progFillA').style.width = '0%';
+    document.getElementById('progFillB').style.width = '0%';
+  }
 };
 
 // Navigation
@@ -94,28 +194,61 @@ const views = {
   archive: document.getElementById('view-archive'),
   admin: document.getElementById('view-admin'),
 };
-const viewOffsets = { today: 0, battle: 1, archive: -1, admin: 0.4 };
+const viewOffsets = { today: 0, battle: 1, archive: -1, admin: 0.45 };
+const hints = {
+  today: 'Space play/pause • Drag lens for varispeed • Double-click resets pitch',
+  battle: 'A / B switch deck • Space pause • ← / → vote A or B',
+  archive: 'Completed European battles',
+  admin: 'Drop audio file to auto-detect BPM & Key',
+};
 
 navButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     const target = btn.dataset.view;
+    state.activeView = target;
     audio.stop();
     navButtons.forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     Object.entries(views).forEach(([k, el]) => el.classList.toggle('active', k === target));
     backdrop.setView(viewOffsets[target]);
+    document.getElementById('logoPath').setAttribute('d', logoPaths[target]);
+    document.getElementById('shortcutHint').textContent = hints[target];
     if (target === 'battle') loadBattleView();
     if (target === 'admin') loadAdminQueue();
   });
 });
 
-// Perception Modes
-document.querySelectorAll('.modes button').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.modes button').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    backdrop.setMode(Number(btn.dataset.mode));
-  });
+// Keyboard shortcuts
+window.addEventListener('keydown', (e) => {
+  if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+  if (document.querySelector('.modal-backdrop.open')) return;
+
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (state.activeView === 'today' && state.todaySample) {
+      audio.toggleTrack('today', state.todaySample.audio_url);
+    } else if (state.activeView === 'battle') {
+      if (audio.isPlaying) audio.stop();
+      else if (state.currentPair[0]) audio.toggleTrack('deckA', state.currentPair[0].audio_url);
+    }
+  } else if (state.activeView === 'battle' && !state.showingStandings && state.currentPair.length === 2) {
+    if (e.key.toLowerCase() === 'a') audio.toggleTrack('deckA', state.currentPair[0].audio_url);
+    if (e.key.toLowerCase() === 'b') audio.toggleTrack('deckB', state.currentPair[1].audio_url);
+    if (e.key === 'ArrowLeft') handleVote(0);
+    if (e.key === 'ArrowRight') handleVote(1);
+  }
+});
+
+// Progress bar scrubbing
+document.getElementById('progTrackA').addEventListener('click', (e) => {
+  if (audio.currentKey !== 'deckA') return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  audio.seek((e.clientX - rect.left) / rect.width);
+});
+document.getElementById('progTrackB').addEventListener('click', (e) => {
+  if (audio.currentKey !== 'deckB') return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  audio.seek((e.clientX - rect.left) / rect.width);
 });
 
 // Modals
@@ -175,7 +308,7 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
   }
 });
 
-// Load Cycle Data
+// Cycle Data
 async function refreshCycle() {
   const data = await fetchActiveCycle(state.user?.id || null);
   state = { ...state, ...data };
@@ -196,7 +329,6 @@ async function refreshCycle() {
   submitBtn.disabled = Boolean(state.mySubmission);
   submitBtn.textContent = state.mySubmission ? 'Flip Submitted' : 'Submit Flip';
 
-  // Archive
   const tbody = document.getElementById('archiveBody');
   tbody.innerHTML = state.archive.length
     ? state.archive
@@ -237,7 +369,7 @@ document.getElementById('btnDownload').addEventListener('click', async () => {
   }
 });
 
-// Flip Submission Flow
+// Flip Submission
 let validatedFlipDuration = null;
 document.getElementById('btnOpenSubmit').addEventListener('click', () => {
   if (!state.user) {
@@ -294,7 +426,7 @@ document.getElementById('submitFlipForm').addEventListener('submit', async (e) =
   }
 });
 
-// Battle A/B Flow
+// Battle A/B
 async function loadBattleView() {
   const sample = state.votingSample;
   const decks = document.getElementById('battleDecks');
@@ -327,6 +459,8 @@ async function loadBattleView() {
     } else {
       empty.style.display = 'none';
       decks.style.display = 'grid';
+      document.getElementById('timeA').textContent = `0:00 / ${fmtTime(state.currentPair[0].duration_sec)}`;
+      document.getElementById('timeB').textContent = `0:00 / ${fmtTime(state.currentPair[1].duration_sec)}`;
     }
   } catch (err) {
     showToast(err.message);
@@ -405,7 +539,27 @@ async function renderStandings(sampleId) {
   }
 }
 
-// Admin Panel
+// Admin Panel + Auto BPM/Key Analyzer
+document.getElementById('admFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  const statusEl = document.getElementById('admAnalyzeStatus');
+  if (!file) return;
+
+  if (!document.getElementById('admTitle').value) {
+    document.getElementById('admTitle').value = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
+  }
+
+  statusEl.textContent = 'Analyzing BPM & key...';
+  try {
+    const res = await analyzeAudioFile(file);
+    document.getElementById('admBpm').value = res.bpm;
+    document.getElementById('admKey').value = res.key;
+    statusEl.textContent = `Detected ~${res.bpm} BPM • ${res.key} (${res.duration}s)`;
+  } catch {
+    statusEl.textContent = 'Could not auto-detect — enter BPM & key manually.';
+  }
+});
+
 async function loadAdminQueue() {
   if (!state.profile?.is_admin) return;
   const tbody = document.getElementById('adminQueueBody');
@@ -444,6 +598,7 @@ document.getElementById('adminForm').addEventListener('submit', async (e) => {
       file: document.getElementById('admFile').files[0],
     });
     e.target.reset();
+    document.getElementById('admAnalyzeStatus').textContent = '';
     showToast('Sample uploaded & scheduled!');
     await Promise.all([loadAdminQueue(), refreshCycle()]);
   } catch (err) {

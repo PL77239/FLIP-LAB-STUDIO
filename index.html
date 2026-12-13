@@ -12,7 +12,13 @@
     <canvas id="glCanvas"></canvas>
     <div class="hud">
       <header class="topbar">
-        <div class="brand">flip lab</div>
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none">
+            <path id="logoPath" d="M16 3 L29 16 L16 29 L3 16 Z" stroke="#e9d5ff" stroke-width="1.6"/>
+            <circle cx="16" cy="16" r="3" fill="#a855f7"/>
+          </svg>
+          <span>flip lab</span>
+        </div>
         <nav class="nav">
           <button data-view="today" class="active">Today</button>
           <button data-view="battle">Battle</button>
@@ -28,19 +34,34 @@
       <main class="stage">
         <!-- TODAY VIEW -->
         <section id="view-today" class="view active">
-          <div class="hero-sub" id="sampleArtist">Daily Sample</div>
-          <h1 class="hero-title" id="sampleTitle">Loading...</h1>
-          <div class="meta-row">
-            <span id="sampleDay">Day --</span>
-            <span id="sampleBpm">-- BPM</span>
-            <span id="sampleKey">--</span>
-            <span id="sampleWindow">Closes in --</span>
-          </div>
-          <div class="actions">
-            <button class="btn primary" id="btnPlayToday">Listen</button>
-            <button class="btn" id="btnDownload">Download .wav</button>
-            <button class="btn" id="btnOpenSubmit">Submit Flip</button>
-            <span class="pill" id="speedrunBadge" style="display:none;"></span>
+          <div class="today-grid">
+            <div>
+              <div class="hero-sub" id="sampleArtist">Daily Sample</div>
+              <h1 class="hero-title" id="sampleTitle">Loading...</h1>
+              <div class="meta-row">
+                <span id="sampleDay">Day --</span>
+                <span id="sampleBpm">-- BPM</span>
+                <span id="sampleKey">--</span>
+                <span id="sampleWindow">Closes in --</span>
+              </div>
+              <div class="actions">
+                <button class="btn primary" id="btnPlayToday">Listen</button>
+                <button class="btn" id="btnDownload">Download .wav</button>
+                <button class="btn" id="btnOpenSubmit">Submit Flip</button>
+                <span class="pill" id="speedrunBadge" style="display:none;"></span>
+              </div>
+            </div>
+
+            <div class="lens-wrap">
+              <div class="acoustic-lens" id="acousticLens" title="Drag vertically for Varispeed pitch • Double-click to reset">
+                <canvas id="lensCanvas" width="240" height="240"></canvas>
+                <div class="lens-center">
+                  <div class="lens-pitch" id="lensPitch">0%</div>
+                  <div class="lens-hint">Varispeed</div>
+                </div>
+              </div>
+              <div class="clock" id="todayTime">0:00 / 0:00</div>
+            </div>
           </div>
         </section>
 
@@ -58,15 +79,24 @@
           </div>
 
           <div id="battleDecks" class="battle-split">
-            <div class="deck">
-              <h3>Deck A</h3>
+            <div class="deck" id="deckCardA">
+              <div class="deck-top">
+                <h3>Deck A</h3>
+                <span class="clock" id="timeA">0:00 / 0:00</span>
+              </div>
+              <div class="progress-track" id="progTrackA"><div class="progress-fill" id="progFillA"></div></div>
               <div class="deck-actions">
                 <button class="btn primary" id="playA">Listen A</button>
                 <button class="btn" id="voteA">Vote A</button>
               </div>
             </div>
-            <div class="deck">
-              <h3>Deck B</h3>
+
+            <div class="deck" id="deckCardB">
+              <div class="deck-top">
+                <h3>Deck B</h3>
+                <span class="clock" id="timeB">0:00 / 0:00</span>
+              </div>
+              <div class="progress-track" id="progTrackB"><div class="progress-fill" id="progFillB"></div></div>
               <div class="deck-actions">
                 <button class="btn primary" id="playB">Listen B</button>
                 <button class="btn" id="voteB">Vote B</button>
@@ -116,6 +146,11 @@
               <h3>Queue Sample</h3>
               <form id="adminForm">
                 <div class="field">
+                  <label>Audio File (.wav / .mp3) — auto-detects BPM & Key *</label>
+                  <input type="file" id="admFile" accept="audio/*" required />
+                  <div class="clock" id="admAnalyzeStatus" style="margin-top:6px;"></div>
+                </div>
+                <div class="field">
                   <label>Sample Title *</label>
                   <input type="text" id="admTitle" required placeholder="e.g. Velvet Rhodes 1974" />
                 </div>
@@ -136,10 +171,6 @@
                 <div class="field">
                   <label>Publish Date & Time (Local) *</label>
                   <input type="datetime-local" id="admPublish" required />
-                </div>
-                <div class="field">
-                  <label>Audio File (.wav / .mp3) *</label>
-                  <input type="file" id="admFile" accept="audio/*" required />
                 </div>
                 <button type="submit" class="btn primary" id="admSubmitBtn" style="width:100%;">
                   Upload & Schedule
@@ -166,11 +197,7 @@
       </main>
 
       <footer class="bottombar">
-        <div class="modes">
-          <button data-mode="0" class="active">Violet</button>
-          <button data-mode="1">Ultraviolet</button>
-          <button data-mode="2">Dusk</button>
-        </div>
+        <div class="shortcut-hint" id="shortcutHint">Space play/pause • Drag lens for varispeed</div>
         <div class="clock">flip-lab.studio</div>
       </footer>
     </div>
