@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>flip lab — daily sample flip</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
@@ -22,6 +23,7 @@
         <nav class="nav">
           <button data-view="today" class="active">Today</button>
           <button data-view="battle">Battle</button>
+          <button data-view="ranking">Ranking</button>
           <button data-view="archive">Archive</button>
           <button data-view="admin" id="navAdmin" class="hidden">Admin</button>
         </nav>
@@ -121,6 +123,33 @@
               <tbody id="standingsBody"></tbody>
             </table>
           </div>
+        </section>
+
+        <!-- RANKING VIEW -->
+        <section id="view-ranking" class="view">
+          <div class="battle-header">
+            <div>
+              <div class="hero-sub">Cumulative Elo League • Completed Battles</div>
+              <h2>Producer Ranking</h2>
+            </div>
+            <div class="seg-toggle" id="rankingPeriodToggle">
+              <button type="button" data-period="30d" class="active">30 Days</button>
+              <button type="button" data-period="all">All-Time</button>
+            </div>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Producer</th>
+                <th>Rating</th>
+                <th>Flips</th>
+                <th>&lt;60m</th>
+                <th>Top Flip</th>
+              </tr>
+            </thead>
+            <tbody id="rankingBody"></tbody>
+          </table>
         </section>
 
         <!-- ARCHIVE VIEW -->

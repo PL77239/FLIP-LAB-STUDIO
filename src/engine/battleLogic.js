@@ -159,6 +159,13 @@ export async function fetchLeaderboard(sampleId) {
   return data || [];
 }
 
+export async function fetchGlobalRanking(period = '30d') {
+  if (!isSupabaseConfigured) return [];
+  const { data, error } = await supabase.rpc('get_global_ranking', { p_period: period });
+  if (error) throw error;
+  return data || [];
+}
+
 export async function adminFetchQueue() {
   const { data, error } = await supabase
     .from('samples')

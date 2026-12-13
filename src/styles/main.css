@@ -278,7 +278,42 @@ html, body {
   color: var(--speed);
 }
 
-/* BATTLE SPLIT SCREEN */
+/* SEGMENTED TOGGLE (RANKING PERIOD) */
+.seg-toggle {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+  background: rgba(15, 11, 24, 0.6);
+  backdrop-filter: blur(12px);
+}
+
+.seg-toggle button {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 13px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.seg-toggle button.active {
+  background: var(--ink);
+  color: #08060d;
+}
+
+.rating-delta {
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: 6px;
+}
+
+.rating-delta.pos { color: #d8b4fe; }
+
+/* BATTLE & RANKING HEADERS */
 .battle-header {
   display: flex;
   justify-content: space-between;
@@ -521,4 +556,5 @@ html, body {
   .hud { padding: 18px 20px; }
   .today-grid, .battle-split, .admin-grid { grid-template-columns: 1fr; }
   .acoustic-lens { width: 190px; height: 190px; }
+  .nav { gap: 18px; }
 }

@@ -16,6 +16,7 @@ import {
   fetchABPair,
   castABVote,
   fetchLeaderboard,
+  fetchGlobalRanking,
   adminFetchQueue,
   adminCreateSample,
 } from './engine/battleLogic';
@@ -35,6 +36,7 @@ let state = {
   myVotesCount: 0,
   currentPair: [],
   showingStandings: false,
+  rankingPeriod: '30d',
 };
 
 function fmtTime(sec) {
@@ -58,6 +60,7 @@ function showToast(msg) {
 const logoPaths = {
   today: 'M16 3 L29 16 L16 29 L3 16 Z',
   battle: 'M5 6 L27 6 L27 26 L5 26 Z',
+  ranking: 'M16 3 L28 13 L23 28 L9 28 L4 13 Z',
   archive: 'M16 3 L28 10 L28 22 L16 29 L4 22 L4 10 Z',
   admin: 'M16 2 L20 12 L30 16 L20 20 L16 30 L12 20 L2 16 L12 12 Z',
 };
@@ -66,7 +69,6 @@ const lensCanvas = document.getElementById('lensCanvas');
 const lensCtx = lensCanvas.getContext('2d');
 
 function renderAudioVisuals() {
-  // Acoustic lens ring
   lensCtx.clearRect(0, 0, 240, 240);
   const bins = audio.getBins();
   const cx = 120, cy = 120;
@@ -88,7 +90,6 @@ function renderAudioVisuals() {
   lensCtx.lineWidth = 1.5;
   lensCtx.stroke();
 
-  // Progress updates
   if (audio.isPlaying) {
     const p = audio.getProgress();
     if (audio.currentKey === 'today') {
@@ -180,6 +181,9 @@ audio.onStateChange = (key, playing) => {
   document.getElementById('playB').textContent = playing && key === 'deckB' ? 'Pause B' : 'Listen B';
   document.getElementById('deckCardA').classList.toggle('active', playing && key === 'deckA');
   document.getElementById('deckCardB').classList.toggle('active', playing && key === 'deckB');
+  document.querySelectorAll('[data-play-id]').forEach((btn) => {
+    btn.textContent = playing && key === btn.dataset.playId ? 'Pause' : 'Play';
+  });
   if (!playing) {
     document.getElementById('progFillA').style.width = '0%';
     document.getElementById('progFillB').style.width = '0%';
@@ -191,13 +195,15 @@ const navButtons = document.querySelectorAll('.nav button');
 const views = {
   today: document.getElementById('view-today'),
   battle: document.getElementById('view-battle'),
+  ranking: document.getElementById('view-ranking'),
   archive: document.getElementById('view-archive'),
   admin: document.getElementById('view-admin'),
 };
-const viewOffsets = { today: 0, battle: 1, archive: -1, admin: 0.45 };
+const viewOffsets = { today: 0, battle: 1, ranking: -0.5, archive: -1, admin: 0.45 };
 const hints = {
   today: 'Space play/pause • Drag lens for varispeed • Double-click resets pitch',
   battle: 'A / B switch deck • Space pause • ← / → vote A or B',
+  ranking: 'Cumulative Elo across completed battles (start 1200)',
   archive: 'Completed European battles',
   admin: 'Drop audio file to auto-detect BPM & Key',
 };
@@ -214,6 +220,7 @@ navButtons.forEach((btn) => {
     document.getElementById('logoPath').setAttribute('d', logoPaths[target]);
     document.getElementById('shortcutHint').textContent = hints[target];
     if (target === 'battle') loadBattleView();
+    if (target === 'ranking') loadRankingView();
     if (target === 'admin') loadAdminQueue();
   });
 });
@@ -536,6 +543,56 @@ async function renderStandings(sampleId) {
     wrap.style.display = 'none';
     empty.style.display = 'block';
     empty.textContent = err.message;
+  }
+}
+
+// Global Ranking (Cumulative Elo)
+document.querySelectorAll('#rankingPeriodToggle button').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    state.rankingPeriod = btn.dataset.period;
+    document.querySelectorAll('#rankingPeriodToggle button').forEach((b) =>
+      b.classList.toggle('active', b === btn)
+    );
+    await loadRankingView();
+  });
+});
+
+async function loadRankingView() {
+  const body = document.getElementById('rankingBody');
+  body.innerHTML = `<tr><td colspan="6" style="color:var(--muted)">Loading ranking...</td></tr>`;
+  try {
+    const rows = await fetchGlobalRanking(state.rankingPeriod);
+    if (!rows.length) {
+      body.innerHTML = `<tr><td colspan="6" style="color:var(--muted)">No completed battles in this period yet. Rankings update automatically once voting closes.</td></tr>`;
+      return;
+    }
+    body.innerHTML = rows
+      .map((r, i) => {
+        const delta = r.rating - 1200;
+        const deltaLabel = delta > 0 ? `+${delta}` : `${delta}`;
+        return `
+        <tr>
+          <td>${i + 1}</td>
+          <td>@${r.handle} (${r.country_code})${r.is_me ? ' • you' : ''}</td>
+          <td>${r.rating}<span class="rating-delta ${delta > 0 ? 'pos' : ''}">(${deltaLabel})</span></td>
+          <td>${r.flips_count}</td>
+          <td>${r.speedruns_count > 0 ? `<span class="pill">${r.speedruns_count}x &lt;60m</span>` : '—'}</td>
+          <td>${
+            r.best_flip_url
+              ? `<button class="btn sm" data-play-url="${r.best_flip_url}" data-play-id="rk-${i}">Play</button>`
+              : '—'
+          }</td>
+        </tr>`;
+      })
+      .join('');
+
+    body.querySelectorAll('[data-play-url]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.toggleTrack(btn.dataset.playId, btn.dataset.playUrl);
+      });
+    });
+  } catch (err) {
+    body.innerHTML = `<tr><td colspan="6" style="color:var(--muted)">${err.message}</td></tr>`;
   }
 }
 
