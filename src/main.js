@@ -37,6 +37,11 @@ let state = {
   currentPair: [],
   showingStandings: false,
   rankingPeriod: '30d',
+  phase: 'empty',
+  featuredSample: null,
+  submissionCount: 0,
+  heardA: false,
+  heardB: false,
 };
 
 function fmtTime(sec) {
@@ -155,7 +160,7 @@ function updateClocks() {
     badge.textContent = state.mySubmission.is_speedrun
       ? 'Submitted • <60m Speedrun'
       : 'Flip Submitted';
-  } else if (state.myDownloadTs) {
+  } else if (state.phase === 'submit' && state.myDownloadTs) {
     const elapsedSec = Math.floor((Date.now() - new Date(state.myDownloadTs).getTime()) / 1000);
     const leftSec = 3600 - elapsedSec;
     badge.style.display = 'inline-flex';
@@ -181,6 +186,9 @@ audio.onStateChange = (key, playing) => {
   document.getElementById('playB').textContent = playing && key === 'deckB' ? 'Pause B' : 'Listen B';
   document.getElementById('deckCardA').classList.toggle('active', playing && key === 'deckA');
   document.getElementById('deckCardB').classList.toggle('active', playing && key === 'deckB');
+  if (playing && key === 'deckA') state.heardA = true;
+  if (playing && key === 'deckB') state.heardB = true;
+  syncVoteButtons();
   document.querySelectorAll('[data-play-id]').forEach((btn) => {
     btn.textContent = playing && key === btn.dataset.playId ? 'Pause' : 'Play';
   });
@@ -202,9 +210,9 @@ const views = {
 const viewOffsets = { today: 0, battle: 1, ranking: -0.5, archive: -1, admin: 0.45 };
 const hints = {
   today: 'Space play/pause • Drag lens for varispeed • Double-click resets pitch',
-  battle: 'A / B switch deck • Space pause • ← / → vote A or B',
+  battle: 'Listen to both decks, then vote • A / B switch • ← / → vote',
   ranking: 'Cumulative Elo across completed battles (start 1200)',
-  archive: 'Completed European battles',
+  archive: 'Replay completed samples',
   admin: 'Drop audio file to auto-detect BPM & Key',
 };
 
@@ -315,62 +323,121 @@ document.getElementById('profileForm').addEventListener('submit', async (e) => {
   }
 });
 
+function hoursUntil(iso) {
+  return Math.max(0, Math.round((new Date(iso) - Date.now()) / 3600000));
+}
+
+function syncVoteButtons() {
+  const ready = state.heardA && state.heardB && state.currentPair.length === 2;
+  document.getElementById('voteA').disabled = !ready;
+  document.getElementById('voteB').disabled = !ready;
+}
+
+function bindPlayButtons(root) {
+  root.querySelectorAll('[data-play-url]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.toggleTrack(btn.dataset.playId, btn.dataset.playUrl);
+    });
+  });
+}
+
 // Cycle Data
 async function refreshCycle() {
   const data = await fetchActiveCycle(state.user?.id || null);
   state = { ...state, ...data };
 
-  const s = state.todaySample;
-  document.getElementById('sampleArtist').textContent = s.original_artist || 'Daily Sample';
-  document.getElementById('sampleTitle').textContent = s.title;
-  document.getElementById('sampleDay').textContent = `Day ${s.day_number}`;
-  document.getElementById('sampleBpm').textContent = s.bpm ? `${s.bpm} BPM` : '-- BPM';
-  document.getElementById('sampleKey').textContent = s.musical_key || '--';
+  const s = state.featuredSample || state.todaySample;
+  backdrop.setSeed(s?.day_number || 0);
 
-  if (s.submissions_close_at) {
-    const hrs = Math.max(0, Math.round((new Date(s.submissions_close_at) - Date.now()) / 3600000));
-    document.getElementById('sampleWindow').textContent = `Closes in ${hrs}h`;
+  if (!s) {
+    document.getElementById('sampleArtist').textContent = 'Flip Lab';
+    document.getElementById('sampleTitle').textContent = 'No sample published yet';
+    document.getElementById('sampleDay').textContent = 'Day --';
+    document.getElementById('sampleBpm').textContent = '-- BPM';
+    document.getElementById('sampleKey').textContent = '--';
+    document.getElementById('sampleWindow').textContent = 'Waiting for the next drop';
+  } else {
+    document.getElementById('sampleArtist').textContent = s.original_artist || 'Daily Sample';
+    const titleEl = document.getElementById('sampleTitle');
+    titleEl.textContent = s.title;
+    titleEl.classList.toggle('long', (s.title || '').length > 28);
+    document.getElementById('sampleDay').textContent = `Day ${s.day_number}`;
+    document.getElementById('sampleBpm').textContent = s.bpm ? `${s.bpm} BPM` : '-- BPM';
+    document.getElementById('sampleKey').textContent = s.musical_key || '--';
+
+    if (state.phase === 'submit') {
+      document.getElementById('sampleWindow').textContent = `Submissions close in ${hoursUntil(s.submissions_close_at)}h`;
+    } else if (state.phase === 'vote') {
+      document.getElementById('sampleWindow').textContent = `Voting closes in ${hoursUntil(s.voting_close_at)}h`;
+    } else if (state.phase === 'demo') {
+      document.getElementById('sampleWindow').textContent = 'Demo mode';
+    } else {
+      document.getElementById('sampleWindow').textContent = 'Battle closed';
+    }
   }
 
   const submitBtn = document.getElementById('btnOpenSubmit');
-  submitBtn.disabled = Boolean(state.mySubmission);
-  submitBtn.textContent = state.mySubmission ? 'Flip Submitted' : 'Submit Flip';
+  const canSubmit = state.phase === 'submit' && !state.mySubmission;
+  submitBtn.disabled = !canSubmit;
+  submitBtn.textContent = state.mySubmission
+    ? 'Flip Submitted'
+    : state.phase === 'submit'
+      ? 'Submit Flip'
+      : 'Submissions closed';
+
+  const downloadBtn = document.getElementById('btnDownload');
+  downloadBtn.disabled = !s?.audio_url && state.phase !== 'demo';
+  downloadBtn.textContent = s?.audio_url?.endsWith('.mp3') ? 'Download .mp3' : 'Download sample';
 
   const tbody = document.getElementById('archiveBody');
   tbody.innerHTML = state.archive.length
     ? state.archive
         .map(
-          (item) => `
+          (item, i) => `
         <tr>
           <td>#${item.day_number}</td>
           <td>${item.title}</td>
           <td>${item.bpm || '--'} BPM</td>
           <td>${item.musical_key || '--'}</td>
+          <td>${
+            item.audio_url
+              ? `<button class="btn sm" data-play-url="${item.audio_url}" data-play-id="ar-${i}">Play</button>`
+              : '—'
+          }</td>
         </tr>`
         )
         .join('')
-    : `<tr><td colspan="4" style="color:var(--muted)">No completed battles yet.</td></tr>`;
+    : `<tr><td colspan="5" style="color:var(--muted)">No completed battles yet.</td></tr>`;
 
+  bindPlayButtons(tbody);
   updateClocks();
 }
 
 // Today Actions
 document.getElementById('btnPlayToday').addEventListener('click', () => {
-  if (!state.todaySample) return;
-  audio.toggleTrack('today', state.todaySample.audio_url);
+  const sample = state.featuredSample || state.todaySample;
+  if (!sample) return;
+  audio.toggleTrack('today', sample.audio_url);
 });
 
 document.getElementById('btnDownload').addEventListener('click', async () => {
-  if (!state.todaySample) return;
-  if (!state.user && state.todaySample.id !== 'demo-today') {
-    openModal('authModal');
-    showToast('Sign in to start your 60m Speedrun timer');
+  const sample = state.featuredSample || state.todaySample;
+  if (!sample) return;
+  if (!sample.audio_url && sample.id !== 'demo-today') {
+    showToast('No audio file is attached to this sample');
     return;
   }
   try {
-    state.myDownloadTs = await recordDownloadAndFetch(state.todaySample);
+    const recorded = await recordDownloadAndFetch(sample, { record: Boolean(state.user) });
+    if (recorded) state.myDownloadTs = recorded;
     updateClocks();
-    showToast('Sample downloaded — 60m Speedrun clock started');
+    if (state.user && state.phase === 'submit') {
+      showToast('Sample downloaded — 60m Speedrun clock started');
+    } else if (!state.user && state.phase === 'submit') {
+      showToast('Sample downloaded. Sign in next time to start the Speedrun clock');
+    } else {
+      showToast('Sample downloaded');
+    }
   } catch (err) {
     showToast(err.message);
   }
@@ -384,8 +451,12 @@ document.getElementById('btnOpenSubmit').addEventListener('click', () => {
     showToast('Sign in first to submit your flip');
     return;
   }
-  if (state.todaySample?.id === 'demo-today') {
+  if (state.phase === 'demo' || state.todaySample?.id === 'demo-today') {
     showToast('Upload a real sample in Admin first');
+    return;
+  }
+  if (state.phase !== 'submit') {
+    showToast('Submissions are closed for this battle');
     return;
   }
   openModal('submitModal');
@@ -438,17 +509,56 @@ async function loadBattleView() {
   const sample = state.votingSample;
   const decks = document.getElementById('battleDecks');
   const empty = document.getElementById('battleEmpty');
-  document.getElementById('voteProgress').textContent = `${state.myVotesCount} / 3 votes`;
+  const note = document.getElementById('battleNote');
+  const countPill = document.getElementById('flipCountPill');
+  const standingsBtn = document.getElementById('btnToggleStandings');
+  const voteProgress = document.getElementById('voteProgress');
+  const votingOpen = state.phase === 'vote';
+  standingsBtn.style.display = votingOpen ? 'inline-flex' : 'none';
+  voteProgress.style.display = votingOpen ? 'inline-flex' : 'none';
+  const votesLabel = state.myVotesCount >= 3
+    ? `${state.myVotesCount} votes · standings open`
+    : `${state.myVotesCount} / 3 votes`;
+  voteProgress.textContent = votesLabel;
+  countPill.style.display = state.submissionCount ? 'inline-flex' : 'none';
+  countPill.textContent = `${state.submissionCount} flip${state.submissionCount === 1 ? '' : 's'}`;
+  note.textContent = '';
+  if (!votingOpen) state.showingStandings = false;
 
-  if (!sample || sample.id === 'demo-today') {
-    document.getElementById('battleTitle').textContent = 'Waiting for first flips';
+  if (state.phase === 'demo') {
+    document.getElementById('battleTitle').textContent = 'Demo mode';
     decks.style.display = 'none';
     empty.style.display = 'block';
-    empty.textContent = 'Once at least 2 producers submit flips, Blind A/B voting opens here.';
+    empty.textContent = 'Connect the live database and publish a sample to open Blind A/B voting.';
+    return;
+  }
+
+  if (state.phase === 'submit') {
+    document.getElementById('battleTitle').textContent = state.featuredSample
+      ? `Day ${state.featuredSample.day_number} — submissions open`
+      : 'Submissions open';
+    decks.style.display = 'none';
+    empty.style.display = 'block';
+    empty.textContent = 'Voting opens after the 24h submission window. Drop your flip on Today, then come back to judge.';
+    document.getElementById('standingsWrap').style.display = 'none';
+    return;
+  }
+
+  if (!sample) {
+    document.getElementById('battleTitle').textContent = state.featuredSample
+      ? `Day ${state.featuredSample.day_number} — battle closed`
+      : 'No active battle yet';
+    decks.style.display = 'none';
+    empty.style.display = 'block';
+    empty.textContent = state.featuredSample
+      ? 'This battle is closed. Open Ranking for the league table, or Archive to replay the sample.'
+      : 'Once a sample is published and producers submit flips, Blind A/B voting opens here.';
+    document.getElementById('standingsWrap').style.display = 'none';
     return;
   }
 
   document.getElementById('battleTitle').textContent = `Day ${sample.day_number} — ${sample.title}`;
+  note.textContent = 'Listen to both decks before you vote. Names stay hidden until you unlock standings.';
 
   if (state.showingStandings) {
     decks.style.display = 'none';
@@ -458,18 +568,30 @@ async function loadBattleView() {
 
   document.getElementById('standingsWrap').style.display = 'none';
   try {
-    state.currentPair = await fetchABPair(sample.id);
+    const nextPair = await fetchABPair(sample.id);
+    const pairChanged = nextPair.map((p) => p.id).join() !== state.currentPair.map((p) => p.id).join();
+    state.currentPair = nextPair;
+    if (pairChanged) {
+      state.heardA = false;
+      state.heardB = false;
+    }
     if (state.currentPair.length < 2) {
       decks.style.display = 'none';
       empty.style.display = 'block';
-      empty.textContent = 'Not enough other flips to pair yet (need at least 2 other submissions).';
+      empty.textContent = state.submissionCount < 2
+        ? 'Need at least 2 flips before Blind A/B can start.'
+        : 'No other flips left to pair against yours yet.';
     } else {
       empty.style.display = 'none';
       decks.style.display = 'grid';
       document.getElementById('timeA').textContent = `0:00 / ${fmtTime(state.currentPair[0].duration_sec)}`;
       document.getElementById('timeB').textContent = `0:00 / ${fmtTime(state.currentPair[1].duration_sec)}`;
     }
+    syncVoteButtons();
   } catch (err) {
+    decks.style.display = 'none';
+    empty.style.display = 'block';
+    empty.textContent = err.message || 'Could not load an A/B pair.';
     showToast(err.message);
   }
 }
@@ -490,10 +612,16 @@ async function handleVote(winnerIdx) {
   const winner = state.currentPair[winnerIdx];
   const loser = state.currentPair[winnerIdx === 0 ? 1 : 0];
   if (!winner || !loser) return;
+  if (!state.heardA || !state.heardB) {
+    showToast('Listen to both decks before voting');
+    return;
+  }
   audio.stop();
   try {
     const res = await castABVote(state.votingSample.id, winner.id, loser.id);
-    state.myVotesCount = res.votes_cast;
+    state.myVotesCount = res.votes_cast ?? state.myVotesCount + 1;
+    state.heardA = false;
+    state.heardB = false;
     showToast(`Vote recorded (+${res.delta} Elo)`);
     await loadBattleView();
   } catch (err) {
@@ -534,11 +662,7 @@ async function renderStandings(sampleId) {
       )
       .join('');
 
-    body.querySelectorAll('[data-play-url]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        audio.toggleTrack(btn.dataset.playId, btn.dataset.playUrl);
-      });
-    });
+    bindPlayButtons(body);
   } catch (err) {
     wrap.style.display = 'none';
     empty.style.display = 'block';
@@ -586,11 +710,7 @@ async function loadRankingView() {
       })
       .join('');
 
-    body.querySelectorAll('[data-play-url]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        audio.toggleTrack(btn.dataset.playId, btn.dataset.playUrl);
-      });
-    });
+    bindPlayButtons(body);
   } catch (err) {
     body.innerHTML = `<tr><td colspan="6" style="color:var(--muted)">${err.message}</td></tr>`;
   }
@@ -668,11 +788,16 @@ document.getElementById('adminForm').addEventListener('submit', async (e) => {
 
 // Boot
 async function boot() {
-  const auth = await getCurrentProfile();
-  state.user = auth.user;
-  state.profile = auth.profile;
-  renderAuthUI();
-  await refreshCycle();
+  try {
+    const auth = await getCurrentProfile();
+    state.user = auth.user;
+    state.profile = auth.profile;
+    renderAuthUI();
+    await refreshCycle();
+  } catch (err) {
+    document.getElementById('sampleTitle').textContent = 'Could not load the battle';
+    showToast(err.message);
+  }
 
   onAuthChange(async (nextAuth) => {
     state.user = nextAuth.user;
