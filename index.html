@@ -76,6 +76,7 @@
             </div>
             <div class="actions">
               <span class="pill" id="voteProgress">0 / 3 votes</span>
+              <span class="pill" id="flipCountPill" style="display:none;"></span>
               <button class="btn sm" id="btnToggleStandings">Standings</button>
             </div>
           </div>
@@ -89,7 +90,7 @@
               <div class="progress-track" id="progTrackA"><div class="progress-fill" id="progFillA"></div></div>
               <div class="deck-actions">
                 <button class="btn primary" id="playA">Listen A</button>
-                <button class="btn" id="voteA">Vote A</button>
+                <button class="btn" id="voteA" disabled>Vote A</button>
               </div>
             </div>
 
@@ -101,12 +102,13 @@
               <div class="progress-track" id="progTrackB"><div class="progress-fill" id="progFillB"></div></div>
               <div class="deck-actions">
                 <button class="btn primary" id="playB">Listen B</button>
-                <button class="btn" id="voteB">Vote B</button>
+                <button class="btn" id="voteB" disabled>Vote B</button>
               </div>
             </div>
           </div>
 
           <div id="battleEmpty" class="empty-state" style="display:none;"></div>
+          <p class="battle-note" id="battleNote"></p>
 
           <div id="standingsWrap" style="display:none; margin-top:20px;">
             <table class="data-table">
@@ -162,6 +164,7 @@
                 <th>Sample</th>
                 <th>BPM</th>
                 <th>Key</th>
+                <th>Play</th>
               </tr>
             </thead>
             <tbody id="archiveBody"></tbody>
